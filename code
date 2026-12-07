@@ -1,0 +1,51 @@
+# Kiem tra dieu kien Windows 10 & Windows 11 cho Intel va AMD
+$cpu     = Get-CimInstance Win32_Processor | Select-Object -First 1
+$cpuName = $cpu.Name
+$ramGB   = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB, 2)
+$diskC   = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'"
+$freeGB  = [math]::Round($diskC.FreeSpace / 1GB, 2)
+$is64Bit = ($env:PROCESSOR_ARCHITECTURE -eq "AMD64") -or ($env:PROCESSOR_ARCHITEW6432 -eq "AMD64")
+
+$tpm     = Get-Tpm -ErrorAction SilentlyContinue
+$tpmOk   = ($tpm -and $tpm.TpmPresent -and $tpm.TpmReady)
+
+try {
+    $secBoot = Confirm-SecureBootUEFI -ErrorAction Stop
+} catch {
+    $secBoot = $false
+}
+
+# Phan loai hang va danh gia CPU cho Windows 11
+$vendor = "Khac"
+$w11CpuOk = $false
+$w10CpuOk = $is64Bit
+
+if ($cpuName -match "Intel") {
+    $vendor = "Intel"
+    if ($cpuName -match "Core.*i[3579]-([89]|1[0-9]|Ultra)" -or $cpuName -match "Intel.*Core.*(5|7|9) processor") {
+        $w11CpuOk = $true
+    }
+} elseif ($cpuName -match "AMD") {
+    $vendor = "AMD"
+    if ($cpuName -match "Ryzen\s+(AI\s+)?[2-9][0-9]{3}" -or $cpuName -match "Threadripper\s+[2-9][0-9]{3}") {
+        # Luu y: mot so chip Zen 1 (nhu Ryzen 1000 / 2200G / 2400G) khong nam trong danh sach ho tro chinh thuc
+        if ($cpuName -notmatch "Ryzen\s+(3\s+2200G|5\s+2400G|1[0-9]{3})") {
+            $w11CpuOk = $true
+        }
+    }
+}
+
+$w10Pass = $is64Bit -and $w10CpuOk -and ($ramGB -ge 2) -and ($freeGB -ge 20)
+$w11Pass = $is64Bit -and $w11CpuOk -and ($ramGB -ge 4) -and ($freeGB -ge 64) -and $tpmOk -and $secBoot
+
+Write-Host "=== THONG TIN NEN TANG ($vendor) ===" -ForegroundColor Cyan
+Write-Host "CPU         : $cpuName"
+Write-Host "Kien truc   : $(if ($is64Bit) {'64-bit (x64)'} else {'32-bit / Khac'})"
+Write-Host "RAM         : $ramGB GB"
+Write-Host "O C con     : $freeGB GB"
+Write-Host "TPM san sang: $(if ($tpmOk) {'Co'} else {'Chua / Tat'})"
+Write-Host "Secure Boot : $(if ($secBoot) {'Bat (ON)'} else {'Tat / Khong ho tro'})"
+
+Write-Host "`n=== KET QUA DANH GIA ===" -ForegroundColor Cyan
+Write-Host "Windows 10  : $(if ($w10Pass) {'Dat'} else {'Chua dat'})" -ForegroundColor $(if ($w10Pass) {'Green'} else {'Red'})
+Write-Host "Windows 11  : $(if ($w11Pass) {'Dat (tham khao)'} else {'Chua dat hoac can doi chieu danh sach CPU chinh thuc'})" -ForegroundColor $(if ($w11Pass) {'Green'} else {'Yellow'})
