@@ -9,4 +9,4 @@ Script PowerShell hỗ trợ kiểm tra nhanh thông số phần cứng và bả
 Mở **Windows PowerShell** hoặc **Terminal** và chạy lệnh sau:
 
 ```powershell
-irm "[https://raw.githubusercontent.com/anhduytan2000-netizen/checkos/main/code](https://raw.githubusercontent.com/anhduytan2000-netizen/checkos/main/code)" | iex
+irm "https://raw.githubusercontent.com/anhduytan2000-netizen/check-window-os-untra/main/code" | iex
